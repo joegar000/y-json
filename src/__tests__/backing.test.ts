@@ -16,11 +16,8 @@ describe("Yjs backing values", () => {
     const map = bindMap(yMap);
     const array = bindArray(yArray);
 
-    const mapBacking: Y.Map<YJSON> = getY(map);
-    const arrayBacking: Y.Array<YJSON> = getY(array);
-
-    expect(mapBacking).toBe(yMap);
-    expect(arrayBacking).toBe(yArray);
+    expect(getY(map)).toBe(yMap);
+    expect(getY(array)).toBe(yArray);
     expect(getYSafe(map)).toBe(yMap);
     expect(getYSafe(array)).toBe(yArray);
   });
