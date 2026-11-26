@@ -16,7 +16,7 @@ const context: BindContext = {
   cache: new WeakMap(),
   yFromJS(val) {
     if (!isJSONValue(val))
-      throw TypeError("Cannot convert non-json value into a yjs object");
+      throw TypeError(`Cannot convert non-json value into a yjs object. Received ${val?.toString()}`);
 
     if (isJSONArray(val)) {
       const yArray = new Y.Array<YJSON>();
