@@ -21,6 +21,7 @@ describe("bindMap", () => {
       const { map, yMap } = createBoundMap();
       yMap.set("name", "Ada");
 
+      expect(yMap.has("name")).toBe(true);
       expect(Reflect.deleteProperty(map, "name")).toBe(true);
       expect(yMap.has("name")).toBe(false);
     });
@@ -28,6 +29,7 @@ describe("bindMap", () => {
     test("accepts missing string properties", () => {
       const { map, yMap } = createBoundMap();
 
+      expect(yMap.size).toBe(0);
       expect(Reflect.deleteProperty(map, "missing")).toBe(true);
       expect(yMap.size).toBe(0);
     });
@@ -36,6 +38,7 @@ describe("bindMap", () => {
       const { map, yMap } = createBoundMap();
       yMap.set("name", "Ada");
 
+      expect(yMap.toJSON()).toEqual({ name: "Ada" });
       expect(Reflect.deleteProperty(map, Symbol("missing"))).toBe(true);
       expect(yMap.toJSON()).toEqual({ name: "Ada" });
     });
@@ -144,6 +147,7 @@ describe("bindMap", () => {
 
       expect(Reflect.ownKeys(map)).toEqual(["name", "active"]);
       expect(Object.keys(map)).toEqual(["name", "active"]);
+      expect([...yMap.keys()]).toEqual(Object.keys(map));
     });
   });
 
