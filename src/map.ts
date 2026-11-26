@@ -46,7 +46,9 @@ export function bindMap<R extends JSONObject = JSONObject>(
     },
     defineProperty: () => false,
     preventExtensions: () => false,
-    setPrototypeOf: () => false,
+    setPrototypeOf(target, prototype) {
+      return prototype === Reflect.getPrototypeOf(target);
+    },
   });
   cache.set(y, proxy);
   return proxy as BoundMap<R>;

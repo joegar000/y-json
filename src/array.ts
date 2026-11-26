@@ -306,9 +306,10 @@ export function bindArray<R extends JSON = JSON>(
     },
     defineProperty: () => false,
     preventExtensions: () => false,
-    setPrototypeOf: () => false,
+    setPrototypeOf(target, prototype) {
+      return prototype === Reflect.getPrototypeOf(target);
+    },
   }) as BoundArray<R>;
   cache.set(y, proxy as JSONArray);
   return proxy;
 }
-

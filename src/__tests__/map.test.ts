@@ -194,6 +194,15 @@ describe("bindMap", () => {
   });
 
   describe("setPrototypeOf", () => {
+    test("accepts setting the existing bound map prototype", () => {
+      const { map } = createBoundMap();
+      const originalPrototype = Object.getPrototypeOf(map);
+
+      expect(originalPrototype).toBeNull();
+      expect(Reflect.setPrototypeOf(map, originalPrototype)).toBe(true);
+      expect(Object.getPrototypeOf(map)).toBe(originalPrototype);
+    });
+
     test("rejects changing the bound map prototype", () => {
       const { map } = createBoundMap();
       const originalPrototype = Object.getPrototypeOf(map);

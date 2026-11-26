@@ -440,6 +440,29 @@ describe("bindArray", () => {
     });
   });
 
+  describe("setPrototypeOf", () => {
+    test("accepts setting the existing array prototype", () => {
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
+      const originalPrototype = Object.getPrototypeOf(array);
+
+      expect(originalPrototype).toBe(Array.prototype);
+      expect(Reflect.setPrototypeOf(array, originalPrototype)).toBe(true);
+      expect(Object.getPrototypeOf(array)).toBe(originalPrototype);
+      expectSameState(array, yArray, regularArray);
+    });
+
+    test("rejects changing the bound array prototype", () => {
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
+      const originalPrototype = Object.getPrototypeOf(array);
+
+      expect(Reflect.setPrototypeOf(array, {})).toBe(false);
+      expect(Object.getPrototypeOf(array)).toBe(originalPrototype);
+      expectSameState(array, yArray, regularArray);
+    });
+  });
+
   describe("getY", () => {
     test("returns the backing Y.Array", () => {
       const regularArray = [1, 2];
