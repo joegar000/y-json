@@ -14,13 +14,13 @@ function createBoundArray<T extends JSON>(values: YJSON[] = []) {
   return { array: bindArray<T>(yArray), yArray };
 }
 
-function expectState(
+function expectSameState(
   array: JSON[],
   yArray: Y.Array<YJSON>,
-  expected: JSON[],
+  regularArray: JSON[],
 ) {
-  expect(array).toEqual(expected);
-  expect(yArray.toJSON()).toEqual(expected);
+  expect(array).toEqual(regularArray);
+  expect(yArray.toJSON()).toEqual(regularArray);
 }
 
 describe("bindArray", () => {
@@ -33,20 +33,25 @@ describe("bindArray", () => {
     ] satisfies [string, JSONPrimitive][])(
       "sets an existing index to a %s value",
       (_type, value) => {
-        const { array, yArray } = createBoundArray<JSONPrimitive>([0]);
+        const regularArray: JSONPrimitive[] = [0];
+        const { array, yArray } =
+          createBoundArray<JSONPrimitive>(regularArray);
 
         array[0] = value;
+        regularArray[0] = value;
 
-        expectState(array, yArray, [value]);
+        expectSameState(array, yArray, regularArray);
       },
     );
 
     test("appends a value at the index equal to the array length", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       array[2] = 3;
+      regularArray[2] = 3;
 
-      expectState(array, yArray, [1, 2, 3]);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("sets an object containing nested objects and arrays", () => {
@@ -54,19 +59,17 @@ describe("bindArray", () => {
         profile: { active: boolean };
         tags: string[];
       };
-      const { array, yArray } = createBoundArray<Value>();
-
-      array[0] = {
+      const value: Value = {
         profile: { active: true },
         tags: ["collaborative", "local-first"],
       };
+      const regularArray: Value[] = [];
+      const { array, yArray } = createBoundArray<Value>();
 
-      expectState(array, yArray, [
-        {
-          profile: { active: true },
-          tags: ["collaborative", "local-first"],
-        },
-      ]);
+      array[0] = value;
+      regularArray[0] = value;
+
+      expectSameState(array, yArray, regularArray);
       expect(getY(array[0])).toBeInstanceOf(Y.Map);
       expect(getY(array[0].profile)).toBeInstanceOf(Y.Map);
       expect(getY(array[0].tags)).toBeInstanceOf(Y.Array);
@@ -74,46 +77,55 @@ describe("bindArray", () => {
 
     test("sets an array containing nested objects and arrays", () => {
       type Value = [number, { label: string }, string[]];
+      const value: Value = [1, { label: "two" }, ["three"]];
+      const regularArray: Value[] = [];
       const { array, yArray } = createBoundArray<Value>();
 
-      array[0] = [1, { label: "two" }, ["three"]];
+      array[0] = value;
+      regularArray[0] = value;
 
-      expectState(array, yArray, [[1, { label: "two" }, ["three"]]]);
+      expectSameState(array, yArray, regularArray);
       expect(getY(array[0])).toBeInstanceOf(Y.Array);
       expect(getY(array[0][1])).toBeInstanceOf(Y.Map);
       expect(getY(array[0][2])).toBeInstanceOf(Y.Array);
     });
 
-    test("rejects sparse indexes", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+    test("rejects sparse indexes even though regular arrays permit them", () => {
+      const regularArray = [1, 2];
+      const original = regularArray.slice();
+      const { array, yArray } = createBoundArray<number>(regularArray);
+
+      regularArray[3] = 4;
 
       expect(() => {
         array[3] = 4;
       }).toThrow(RangeError);
-      expectState(array, yArray, [1, 2]);
+      expect(array).not.toEqual(regularArray);
+      expectSameState(array, yArray, original);
     });
   });
 
   describe("array spread", () => {
     test("spreads primitive values", () => {
-      const { array } = createBoundArray<JSONPrimitive>([
-        null,
-        true,
-        42,
-        "value",
-      ]);
+      const regularArray: JSONPrimitive[] = [null, true, 42, "value"];
+      const { array } = createBoundArray<JSONPrimitive>(regularArray);
 
-      expect([...array]).toEqual([null, true, 42, "value"]);
+      expect([...array]).toEqual([...regularArray]);
     });
 
     test("spreads bound objects and arrays", () => {
       type Value = { label: string } | number[];
-      const { array } = createBoundArray<Value>();
-      array.push({ label: "object" }, [1, 2]);
+      const values: Value[] = [{ label: "object" }, [1, 2]];
+      const regularArray: Value[] = [];
+      const { array, yArray } = createBoundArray<Value>();
+      array.push(...values);
+      regularArray.push(...values);
 
       const spread = [...array];
+      const regularSpread = [...regularArray];
 
-      expect(spread).toEqual([{ label: "object" }, [1, 2]]);
+      expect(spread).toEqual(regularSpread);
+      expectSameState(array, yArray, regularArray);
       expect(getY(spread[0] as { label: string })).toBeInstanceOf(Y.Map);
       expect(getY(spread[1] as number[])).toBeInstanceOf(Y.Array);
     });
@@ -121,258 +133,319 @@ describe("bindArray", () => {
 
   describe("push", () => {
     test("accepts no items", () => {
-      const { array, yArray } = createBoundArray<number>([1]);
+      const regularArray = [1];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.push()).toBe(1);
-      expectState(array, yArray, [1]);
+      expect(array.push()).toBe(regularArray.push());
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts one item", () => {
-      const { array, yArray } = createBoundArray<number>([1]);
+      const regularArray = [1];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.push(2)).toBe(2);
-      expectState(array, yArray, [1, 2]);
+      expect(array.push(2)).toBe(regularArray.push(2));
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts multiple items", () => {
-      const { array, yArray } = createBoundArray<number>([1]);
+      const regularArray = [1];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.push(2, 3)).toBe(3);
-      expectState(array, yArray, [1, 2, 3]);
+      expect(array.push(2, 3)).toBe(regularArray.push(2, 3));
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("pop", () => {
     test("returns undefined for an empty array", () => {
+      const regularArray: number[] = [];
       const { array, yArray } = createBoundArray<number>();
 
-      expect(array.pop()).toBeUndefined();
-      expectState(array, yArray, []);
+      expect(array.pop()).toBe(regularArray.pop());
+      expectSameState(array, yArray, regularArray);
     });
 
     test("removes and returns the last item", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.pop()).toBe(2);
-      expectState(array, yArray, [1]);
+      expect(array.pop()).toBe(regularArray.pop());
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("shift", () => {
     test("returns undefined for an empty array", () => {
+      const regularArray: number[] = [];
       const { array, yArray } = createBoundArray<number>();
 
-      expect(array.shift()).toBeUndefined();
-      expectState(array, yArray, []);
+      expect(array.shift()).toBe(regularArray.shift());
+      expectSameState(array, yArray, regularArray);
     });
 
     test("removes and returns the first item", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.shift()).toBe(1);
-      expectState(array, yArray, [2]);
+      expect(array.shift()).toBe(regularArray.shift());
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("unshift", () => {
     test("accepts no items", () => {
-      const { array, yArray } = createBoundArray<number>([2]);
+      const regularArray = [2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.unshift()).toBe(1);
-      expectState(array, yArray, [2]);
+      expect(array.unshift()).toBe(regularArray.unshift());
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts one item", () => {
-      const { array, yArray } = createBoundArray<number>([2]);
+      const regularArray = [2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.unshift(1)).toBe(2);
-      expectState(array, yArray, [1, 2]);
+      expect(array.unshift(1)).toBe(regularArray.unshift(1));
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts multiple items", () => {
-      const { array, yArray } = createBoundArray<number>([3]);
+      const regularArray = [3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.unshift(1, 2)).toBe(3);
-      expectState(array, yArray, [1, 2, 3]);
+      expect(array.unshift(1, 2)).toBe(regularArray.unshift(1, 2));
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("splice", () => {
     test("accepts no parameters", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3]);
+      const regularArray = [1, 2, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       const removed = Reflect.apply(array.splice, array, []) as number[];
+      const regularRemoved = Reflect.apply(
+        regularArray.splice,
+        regularArray,
+        [],
+      ) as number[];
 
-      expect(removed).toEqual([]);
-      expectState(array, yArray, [1, 2, 3]);
+      expect(removed).toEqual(regularRemoved);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts only start", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(2)).toEqual([3, 4]);
-      expectState(array, yArray, [1, 2]);
+      expect(array.splice(2)).toEqual(regularArray.splice(2));
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts start and deleteCount", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(1, 2)).toEqual([2, 3]);
-      expectState(array, yArray, [1, 4]);
+      expect(array.splice(1, 2)).toEqual(regularArray.splice(1, 2));
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts start, deleteCount, and items", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(1, 2, 8, 9)).toEqual([2, 3]);
-      expectState(array, yArray, [1, 8, 9, 4]);
+      expect(array.splice(1, 2, 8, 9)).toEqual(
+        regularArray.splice(1, 2, 8, 9),
+      );
+      expectSameState(array, yArray, regularArray);
     });
 
     test("inserts items when deleteCount is zero", () => {
-      const { array, yArray } = createBoundArray<number>([1, 3]);
+      const regularArray = [1, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(1, 0, 2)).toEqual([]);
-      expectState(array, yArray, [1, 2, 3]);
+      expect(array.splice(1, 0, 2)).toEqual(regularArray.splice(1, 0, 2));
+      expectSameState(array, yArray, regularArray);
     });
 
     test("treats an explicit undefined deleteCount as zero", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3]);
+      const regularArray = [1, 2, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(1, undefined)).toEqual([]);
-      expectState(array, yArray, [1, 2, 3]);
+      expect(array.splice(1, undefined)).toEqual(
+        regularArray.splice(1, undefined),
+      );
+      expectSameState(array, yArray, regularArray);
     });
 
     test("normalizes a negative start", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.splice(-2, 1)).toEqual([3]);
-      expectState(array, yArray, [1, 2, 4]);
+      expect(array.splice(-2, 1)).toEqual(regularArray.splice(-2, 1));
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("reverse", () => {
     test("reverses the items and returns the bound array", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3]);
+      const regularArray = [1, 2, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.reverse()).toBe(array);
-      expectState(array, yArray, [3, 2, 1]);
+      expect(regularArray.reverse()).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("supports an empty array", () => {
+      const regularArray: number[] = [];
       const { array, yArray } = createBoundArray<number>();
 
       expect(array.reverse()).toBe(array);
-      expectState(array, yArray, []);
+      expect(regularArray.reverse()).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("sort", () => {
     test("accepts no compare function", () => {
-      const { array, yArray } = createBoundArray<number>([10, 2, 1]);
+      const regularArray = [10, 2, 1];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.sort()).toBe(array);
-      expectState(array, yArray, [1, 10, 2]);
+      expect(regularArray.sort()).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts a compare function", () => {
-      const { array, yArray } = createBoundArray<number>([10, 2, 1]);
+      const compare = (left: number, right: number) => left - right;
+      const regularArray = [10, 2, 1];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
-      expect(array.sort((left, right) => left - right)).toBe(array);
-      expectState(array, yArray, [1, 2, 10]);
+      expect(array.sort(compare)).toBe(array);
+      expect(regularArray.sort(compare)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("fill", () => {
     test("accepts only value", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3]);
+      const regularArray = [1, 2, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.fill(0)).toBe(array);
-      expectState(array, yArray, [0, 0, 0]);
+      expect(regularArray.fill(0)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts value and start", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.fill(0, 2)).toBe(array);
-      expectState(array, yArray, [1, 2, 0, 0]);
+      expect(regularArray.fill(0, 2)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts value, start, and end", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.fill(0, 1, 3)).toBe(array);
-      expectState(array, yArray, [1, 0, 0, 4]);
+      expect(regularArray.fill(0, 1, 3)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("normalizes negative start and end values", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.fill(0, -3, -1)).toBe(array);
-      expectState(array, yArray, [1, 0, 0, 4]);
+      expect(regularArray.fill(0, -3, -1)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("copyWithin", () => {
     test("accepts target and start", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.copyWithin(1, 2)).toBe(array);
-      expectState(array, yArray, [1, 3, 4, 4]);
+      expect(regularArray.copyWithin(1, 2)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("accepts target, start, and end", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.copyWithin(0, 2, 3)).toBe(array);
-      expectState(array, yArray, [3, 2, 3, 4]);
+      expect(regularArray.copyWithin(0, 2, 3)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("copies overlapping ranges from the original values", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.copyWithin(1, 0, 3)).toBe(array);
-      expectState(array, yArray, [1, 1, 2, 3]);
+      expect(regularArray.copyWithin(1, 0, 3)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
 
     test("normalizes negative target, start, and end values", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3, 4]);
+      const regularArray = [1, 2, 3, 4];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       expect(array.copyWithin(-2, -4, -2)).toBe(array);
-      expectState(array, yArray, [1, 2, 1, 2]);
+      expect(regularArray.copyWithin(-2, -4, -2)).toBe(regularArray);
+      expectSameState(array, yArray, regularArray);
     });
   });
 
   describe("length", () => {
     test("truncates the array", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2, 3]);
+      const regularArray = [1, 2, 3];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
       array.length = 2;
+      regularArray.length = 2;
 
-      expectState(array, yArray, [1, 2]);
+      expectSameState(array, yArray, regularArray);
     });
 
-    test("rejects extending the array", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+    test("rejects extending the array even though regular arrays permit it", () => {
+      const regularArray = [1, 2];
+      const original = regularArray.slice();
+      const { array, yArray } = createBoundArray<number>(regularArray);
+
+      regularArray.length = 3;
 
       expect(() => {
         array.length = 3;
       }).toThrow(RangeError);
-      expectState(array, yArray, [1, 2]);
+      expect(array.length).not.toBe(regularArray.length);
+      expectSameState(array, yArray, original);
     });
   });
 
   describe("Object.keys", () => {
-    test("returns the array indexes", () => {
-      const { array } = createBoundArray<number>([1, 2]);
+    test("returns the same indexes as a regular array", () => {
+      const regularArray = [1, 2];
+      const { array } = createBoundArray<number>(regularArray);
 
-      expect(Object.keys(array)).toEqual(["0", "1"]);
+      expect(Object.keys(array)).toEqual(Object.keys(regularArray));
     });
   });
 
   describe("getY", () => {
     test("returns the backing Y.Array", () => {
-      const { array, yArray } = createBoundArray<number>([1, 2]);
+      const regularArray = [1, 2];
+      const { array, yArray } = createBoundArray<number>(regularArray);
 
+      expectSameState(array, yArray, regularArray);
       expect(getY(array)).toBe(yArray);
     });
   });
