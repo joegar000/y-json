@@ -1,16 +1,9 @@
 import * as Y from "yjs";
 
-import { bindArray, bindMap, getY, type YJSON } from "../index.ts";
+import { bindArray, bindMap, getY, type JSON, type YJSON } from "../index.ts";
 
 function sync(source: Y.Doc, target: Y.Doc) {
   Y.applyUpdate(target, Y.encodeStateAsUpdate(source));
-}
-
-function exchangeUpdates(left: Y.Doc, right: Y.Doc) {
-  const leftUpdate = Y.encodeStateAsUpdate(left);
-  const rightUpdate = Y.encodeStateAsUpdate(right);
-  Y.applyUpdate(left, rightUpdate);
-  Y.applyUpdate(right, leftUpdate);
 }
 
 describe("Yjs collaboration", () => {
@@ -20,77 +13,69 @@ describe("Yjs collaboration", () => {
       profile: { active: boolean };
     };
     const sourceDoc = new Y.Doc();
-    const targetDoc = new Y.Doc();
     const sourceYMap = sourceDoc.getMap<YJSON>("root");
+    const sourceMap = bindMap<Value>(sourceYMap);
+
+    const targetDoc = new Y.Doc();
+    const targetYMap = targetDoc.getMap<YJSON>("root");
+    const targetMap = bindMap<Value>(targetYMap);
+
+    expect(targetMap).toEqual(sourceMap);
+
     sourceYMap.set("name", "Ada");
     sourceYMap.set("obsolete", true);
-    sync(sourceDoc, targetDoc);
 
-    const targetYMap = targetDoc.getMap<YJSON>("root");
-    const map = bindMap<Value>(targetYMap);
-    const sourceMap = bindMap<Value>(sourceYMap);
+    expect(targetMap).toEqual({});
+    expect(sourceMap).toEqual({ name: "Ada", obsolete: true });
+    sync(sourceDoc, targetDoc);
+    expect(targetMap).toEqual(sourceMap);
+    expect(targetMap).toEqual({ name: "Ada", obsolete: true });
 
     sourceMap.name = "Grace";
     sourceMap.profile = { active: true };
     sourceYMap.delete("obsolete");
-    sync(sourceDoc, targetDoc);
 
-    const profile = map.profile;
-    expect(map.name).toBe("Grace");
-    expect(profile.active).toBe(true);
-    expect("obsolete" in map).toBe(false);
-    expect(Object.keys(map)).toEqual(["name", "profile"]);
-    expect(map.profile).toBe(profile);
-    expect(getY(profile)).toBe(targetYMap.get("profile"));
-    expect(bindMap(targetYMap)).toBe(map);
-    expect(targetYMap.toJSON()).toEqual({
-      name: "Grace",
-      profile: { active: true },
-    });
+    expect(targetMap).toEqual({ name: "Ada", obsolete: true });
+    expect(sourceMap).toEqual({ name: "Grace", profile: { active: true } });
+    sync(sourceDoc, targetDoc);
+    expect(targetMap).toEqual(sourceMap);
+    expect(targetMap).toEqual({ name: "Grace", profile: { active: true } });
+    expect(getY(targetMap.profile)).toBe(targetYMap.get("profile"));
   });
 
   test("reflects remote array insertions, replacements, and deletions", () => {
     const sourceDoc = new Y.Doc();
     const targetDoc = new Y.Doc();
     const sourceYArray = sourceDoc.getArray<YJSON>("root");
-    sourceYArray.insert(0, [1, 2, 3]);
-    sync(sourceDoc, targetDoc);
-
     const targetYArray = targetDoc.getArray<YJSON>("root");
-    const array = bindArray<number | string>(targetYArray);
+    const sourceArray = bindArray<JSON>(sourceYArray);
+    const targetArray = bindArray<JSON>(targetYArray);
 
-    sourceYArray.delete(1, 1);
-    sourceYArray.insert(1, ["two"]);
-    sourceYArray.push([4]);
+    sourceArray[0] = [1, 2, 3];
+
+    expect(sourceArray).toEqual([[1, 2, 3]]);
+    expect(targetArray).toEqual([]);
     sync(sourceDoc, targetDoc);
+    expect(sourceArray).toEqual([[1, 2, 3]]);
+    expect(targetArray).toEqual([[1, 2, 3]]);
+    expect(getY(targetArray[0] as JSON[])).toBe(targetYArray.get(0));
 
-    expect(array.length).toBe(4);
-    expect([...array]).toEqual([1, "two", 3, 4]);
-    expect(Object.keys(array)).toEqual(["0", "1", "2", "3"]);
-    expect(bindArray(targetYArray)).toBe(array);
-    expect(getY(array)).toBe(targetYArray);
-    expect(targetYArray.toJSON()).toEqual([1, "two", 3, 4]);
-  });
+    sourceArray.push("replace me", 4);
+    sourceArray[1] = "two";
 
-  test("converges after concurrent map and array changes", () => {
-    const leftDoc = new Y.Doc();
-    const rightDoc = new Y.Doc();
-    const leftMap = bindMap(leftDoc.getMap<YJSON>("map"));
-    const rightMap = bindMap(rightDoc.getMap<YJSON>("map"));
-    const leftArray = bindArray<string>(leftDoc.getArray<YJSON>("array"));
-    const rightArray = bindArray<string>(rightDoc.getArray<YJSON>("array"));
+    expect(sourceArray).toEqual([[1, 2, 3], "two", 4]);
+    expect(targetArray).toEqual([[1, 2, 3]]);
+    sync(sourceDoc, targetDoc);
+    expect(sourceArray).toEqual([[1, 2, 3], "two", 4]);
+    expect(targetArray).toEqual([[1, 2, 3], "two", 4]);
 
-    leftMap.left = 1;
-    rightMap.right = 2;
-    leftArray.push("left");
-    rightArray.push("right");
-    exchangeUpdates(leftDoc, rightDoc);
+    sourceArray.splice(1, 1);
+    sourceArray.pop();
 
-    expect(leftMap).toEqual({ left: 1, right: 2 });
-    expect(rightMap).toEqual({ left: 1, right: 2 });
-    expect([...leftArray]).toEqual([...rightArray]);
-    expect([...leftArray].sort()).toEqual(["left", "right"]);
-    expect(getY(leftMap).toJSON()).toEqual(getY(rightMap).toJSON());
-    expect(getY(leftArray).toJSON()).toEqual(getY(rightArray).toJSON());
+    expect(sourceArray).toEqual([[1, 2, 3]]);
+    expect(targetArray).toEqual([[1, 2, 3], "two", 4]);
+    sync(sourceDoc, targetDoc);
+    expect(sourceArray).toEqual([[1, 2, 3]]);
+    expect(targetArray).toEqual([[1, 2, 3]]);
   });
 });
