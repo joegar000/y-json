@@ -65,14 +65,16 @@ describe("mobxify", () => {
     ]);
   });
 
-  test("mobxifies nested values", () => {
+  test("recursively mobxifies nested values", () => {
     type Value = { profile: { name: string } };
     const map = bindMap<Value>(new Y.Doc().getMap<YJSON>("root"));
     map.profile = { name: "Ada" };
     const mobxMap = mobxify(map);
+    const profile = map.profile;
+    const mobxProfile = mobxMap.profile;
 
-    expect(mobxMap.profile).toBe(mobxMap.profile);
-    expect(mobxMap.profile.name).toBe("Ada");
+    expect(mobxProfile).toBe(mobxify(profile));
+    expect(mobxProfile).not.toBe(profile);
   });
 
   test("reacts selectively to remote map changes", () => {
