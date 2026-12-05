@@ -31,6 +31,7 @@ const cache = new WeakMap<BoundJSON<any>, BoundJSON<any>>();
 function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
   const y = getY(map);
   const propertyAtoms = new Map<string, IAtom>();
+  const hasAtoms = new Map<string, IAtom>();
   const keysAtom = createAtom("Y.Map.keys()");
   const getPropertyAtom = (property: string) => {
     let atom = propertyAtoms.get(property);
@@ -40,6 +41,17 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
           propertyAtoms.delete(property);
       });
       propertyAtoms.set(property, atom);
+    }
+    return atom;
+  };
+  const getHasAtom = (property: string) => {
+    let atom = hasAtoms.get(property);
+    if (!atom) {
+      atom = createAtom(`Y.Map.has.${property}`, undefined, () => {
+        if (hasAtoms.get(property) === atom)
+          hasAtoms.delete(property);
+      });
+      hasAtoms.set(property, atom);
     }
     return atom;
   };
@@ -53,7 +65,7 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
     has(target, property) {
       if (property === $mobxified) return true;
       if (typeof property === "string")
-        getPropertyAtom(property).reportObserved();
+        getHasAtom(property).reportObserved();
       return Reflect.has(target, property);
     },
     ownKeys(target) {
@@ -68,6 +80,7 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
 
         if (["add", "delete"].includes(change.action)) {
           keysAtom.reportChanged();
+          hasAtoms.get(key)?.reportChanged();
         }
       }
     });
