@@ -1,6 +1,13 @@
 import { $Y } from "./symbol.ts";
-import type { BindContext, BoundArray, JSON, JSONArray, YJSON } from "./types.ts";
+import type { BindContext, BoundArray, JSON, JSONArray, JSONPrimitive, YJSON } from "./types.ts";
 import * as Y from "yjs";
+
+export function toUnboundJSON(val: Y.AbstractType<any> | JSONPrimitive): JSON {
+  if (val === null || (typeof val !== 'object' && typeof val !== 'function'))
+    return val;
+
+  return val.toJSON();
+}
 
 export function toInteger(value: unknown): number {
   const number = Number(value);
@@ -82,7 +89,7 @@ export function bindArray<R extends JSON = JSON>(
         return undefined;
 
       const lastIndex = y.length - 1;
-      const removed = jsFromY(y.get(lastIndex));
+      const removed = toUnboundJSON(y.get(lastIndex));
       transact(y, () => {
         y.delete(lastIndex, 1);
       });
@@ -92,7 +99,7 @@ export function bindArray<R extends JSON = JSON>(
       if (y.length === 0)
         return undefined;
 
-      const removed = jsFromY(y.get(0));
+      const removed = toUnboundJSON(y.get(0));
       transact(y, () => {
         y.delete(0, 1);
       });
@@ -130,7 +137,7 @@ export function bindArray<R extends JSON = JSON>(
 
       const deleted = y
         .slice(start, start + deleteCount)
-        .map(jsFromY);
+        .map(toUnboundJSON);
 
       replaceRange(start, deleteCount, items);
       return deleted;

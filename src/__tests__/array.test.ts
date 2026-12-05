@@ -7,6 +7,7 @@ import {
   type JSONPrimitive,
   type YJSON,
 } from "../index.ts";
+import { $Y } from "../symbol.ts";
 
 function createBoundArray<T extends JSON>(values: YJSON[] = []) {
   const yArray = new Y.Doc().getArray<YJSON>("root");
@@ -173,6 +174,17 @@ describe("bindArray", () => {
       expect(array.pop()).toBe(regularArray.pop());
       expectSameState(array, yArray, regularArray);
     });
+
+    test("returns a plain object when removing an object", () => {
+      const { array } = createBoundArray<{ name: string }>();
+      array.push({ name: "Ada" });
+
+      const removed = array.pop()!;
+
+      // A deleted Y.Map cannot back a readable return value.
+      expect(removed).toEqual({ name: "Ada" });
+      expect($Y in removed).toBe(false);
+    });
   });
 
   describe("shift", () => {
@@ -190,6 +202,17 @@ describe("bindArray", () => {
 
       expect(array.shift()).toBe(regularArray.shift());
       expectSameState(array, yArray, regularArray);
+    });
+
+    test("returns a plain object when removing an object", () => {
+      const { array } = createBoundArray<{ name: string }>();
+      array.push({ name: "Ada" });
+
+      const removed = array.shift()!;
+
+      // A deleted Y.Map cannot back a readable return value.
+      expect(removed).toEqual({ name: "Ada" });
+      expect($Y in removed).toBe(false);
     });
   });
 
@@ -285,6 +308,17 @@ describe("bindArray", () => {
 
       expect(array.splice(-2, 1)).toEqual(regularArray.splice(-2, 1));
       expectSameState(array, yArray, regularArray);
+    });
+
+    test("returns plain objects when removing objects", () => {
+      const { array } = createBoundArray<{ name: string }>();
+      array.push({ name: "Ada" });
+
+      const [removed] = array.splice(0, 1);
+
+      // A deleted Y.Map cannot back a readable return value.
+      expect(removed).toEqual({ name: "Ada" });
+      expect($Y in removed).toBe(false);
     });
   });
 
