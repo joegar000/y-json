@@ -14,6 +14,7 @@ import { bindArray as bindArrayWithContext } from "./array.ts";
 
 const context: BindContext = {
   cache: new WeakMap(),
+  /** Recursively turns a json value into a yjs object */
   yFromJS(val) {
     if (!isJSONValue(val))
       throw TypeError(`Cannot convert non-json value into a yjs object. Received ${val?.toString()}`);
@@ -34,6 +35,7 @@ const context: BindContext = {
 
     return val;
   },
+  /** Recursively turns a yjs object into a bound json object */
   jsFromY(value) {
     if (value instanceof Y.Map) return bindMapWithContext(value, context);
 
