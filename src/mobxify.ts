@@ -6,7 +6,7 @@ import type {
   JSONObject,
 } from "./types.ts";
 import { $Y } from "./symbol.ts";
-import { createAtom, type IAtom, transaction } from "mobx";
+import { createAtom, type IAtom, observable, transaction } from "mobx";
 import { getArrayIndex } from "./array.ts";
 import { getY } from "./backing.ts";
 
@@ -48,8 +48,7 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
     let atom = hasAtoms.get(property);
     if (!atom) {
       atom = createAtom(`Y.Map.has.${property}`, undefined, () => {
-        if (hasAtoms.get(property) === atom)
-          hasAtoms.delete(property);
+        if (hasAtoms.get(property) === atom) hasAtoms.delete(property);
       });
       hasAtoms.set(property, atom);
     }
@@ -64,8 +63,7 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
     },
     has(target, property) {
       if (property === $mobxified) return true;
-      if (typeof property === "string")
-        getHasAtom(property).reportObserved();
+      if (typeof property === "string") getHasAtom(property).reportObserved();
       return Reflect.has(target, property);
     },
     ownKeys(target) {
@@ -86,6 +84,12 @@ function mobxifyMap(map: BoundMap<JSONObject>): typeof map {
     });
   });
   return proxy;
+}
+
+function observableIfObject<T>(value: T): T {
+  return value !== null && typeof value === "object"
+    ? observable(value)
+    : value;
 }
 
 function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
@@ -131,13 +135,17 @@ function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
           ...args: any[]
         ) => any;
         if (!methodWrappers.has(method)) {
-          if (p !== "splice") {
+          if (p === "splice") {
             methodWrappers.set(method, (...args: any[]) => {
-              return mobxify(Reflect.apply(method, receiver, args));
+              return Reflect.apply(method, receiver, args).map(observableIfObject);
+            });
+          } else if (p === "pop" || p === "shift") {
+            methodWrappers.set(method, (...args: any[]) => {
+              return observableIfObject(Reflect.apply(method, receiver, args));
             });
           } else {
             methodWrappers.set(method, (...args: any[]) => {
-              return Reflect.apply(method, receiver, args).map(mobxify);
+              return mobxify(Reflect.apply(method, receiver, args));
             });
           }
         }
