@@ -94,18 +94,8 @@ function observableIfObject<T>(value: T): T {
 
 function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
   const y = getY(arr);
-  const indexAtoms = new Map<string, IAtom>();
-  const lengthAtom = createAtom("Y.Array.length");
-  const getIndexAtom = (property: string) => {
-    let atom = indexAtoms.get(property);
-    if (!atom) {
-      atom = createAtom(`Y.Array[${property}]`, undefined, () => {
-        if (indexAtoms.get(property) === atom) indexAtoms.delete(property);
-      });
-      indexAtoms.set(property, atom);
-    }
-    return atom;
-  };
+  // mobx also only uses one array atom
+  const arrayAtom = createAtom("Y.Array");
   const arrayMutators = new Set([
     "push",
     "pop",
@@ -126,7 +116,7 @@ function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
     get(target, p, receiver) {
       if (p === $mobxified) return true;
       if (p === "length") {
-        lengthAtom.reportObserved();
+        arrayAtom.reportObserved();
         return Reflect.get(target, p, receiver);
       }
 
@@ -137,7 +127,9 @@ function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
         if (!methodWrappers.has(method)) {
           if (p === "splice") {
             methodWrappers.set(method, (...args: any[]) => {
-              return Reflect.apply(method, receiver, args).map(observableIfObject);
+              return Reflect.apply(method, receiver, args).map(
+                observableIfObject,
+              );
             });
           } else if (p === "pop" || p === "shift") {
             methodWrappers.set(method, (...args: any[]) => {
@@ -156,51 +148,17 @@ function mobxifyArray<B extends BoundArray<JSON>>(arr: B): B {
       const index = getArrayIndex(p);
 
       if (index === undefined) return Reflect.get(target, p, receiver);
-      else getIndexAtom(p as string).reportObserved();
+      arrayAtom.reportObserved();
 
       return mobxify(Reflect.get(target, p, receiver) as BoundJSON<JSON>);
     },
     has(target, property) {
       if (property === $mobxified) return true;
-      if (getArrayIndex(property) !== undefined) lengthAtom.reportObserved();
       return Reflect.has(target, property);
     },
-    ownKeys(target) {
-      lengthAtom.reportObserved();
-      return Reflect.ownKeys(target);
-    },
   });
-  y.observe((event) => {
-    let position = 0;
-    let firstChanged: number | undefined;
-    let lengthDelta = 0;
-
-    for (const operation of event.delta) {
-      if ("retain" in operation) {
-        position += operation.retain!;
-        continue;
-      }
-
-      if ("delete" in operation) {
-        firstChanged ??= position;
-        lengthDelta -= operation.delete!;
-        continue;
-      }
-
-      if ("insert" in operation) {
-        firstChanged ??= position;
-        lengthDelta += (operation.insert! as any[]).length;
-        position += (operation.insert! as any[]).length;
-      }
-    }
-    transaction(() => {
-      if (firstChanged !== undefined) {
-        for (const [index, atom] of indexAtoms) {
-          if (Number(index) >= firstChanged) atom.reportChanged();
-        }
-      }
-      if (lengthDelta !== 0) lengthAtom.reportChanged();
-    });
+  y.observe(() => {
+    arrayAtom.reportChanged();
   });
   return proxy;
 }

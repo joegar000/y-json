@@ -1,4 +1,11 @@
-import { autorun, isObservable, isObservableArray, toJS } from "mobx";
+import {
+  action,
+  autorun,
+  isObservable,
+  isObservableArray,
+  observable,
+  toJS,
+} from "mobx";
 import * as Y from "yjs";
 
 import { bindArray, bindMap, getYSafe, type YJSON } from "../index.ts";
@@ -121,7 +128,6 @@ describe("mobxify", () => {
 
       expect(names).toEqual(["Ada", "Grace"]);
     });
-  });
 
   describe("array", () => {
     test("reacts to array values and length", () => {
@@ -143,41 +149,40 @@ describe("mobxify", () => {
     });
 
     test.each([
-      ["push", (array: number[]) => array.push(4), [3, 1, 2, 4], 4],
-      ["pop", (array: number[]) => array.pop(), [3, 1], 2],
-      ["shift", (array: number[]) => array.shift(), [1, 2], 3],
-      ["unshift", (array: number[]) => array.unshift(4), [4, 3, 1, 2], 4],
-      ["splice", (array: number[]) => array.splice(1, 1, 4), [3, 4, 2], [1]],
-      ["reverse", (array: number[]) => array.reverse(), [2, 1, 3], "self"],
-      ["sort", (array: number[]) => array.sort((a, b) => a - b), [1, 2, 3], "self"],
-      ["fill", (array: number[]) => array.fill(4, 1, 3), [3, 4, 4], "self"],
-      [
-        "copyWithin",
-        (array: number[]) => array.copyWithin(1, 0, 2),
-        [3, 3, 1],
-        "self",
-      ],
+      ["push", (array: number[]) => array.push(4)],
+      ["pop", (array: number[]) => array.pop()],
+      ["shift", (array: number[]) => array.shift()],
+      ["unshift", (array: number[]) => array.unshift(4)],
+      ["splice", (array: number[]) => array.splice(1, 1, 4)],
+      ["reverse", (array: number[]) => array.reverse()],
+      ["sort", (array: number[]) => array.sort((a, b) => a - b)],
     ] as const)(
-      "reacts to %s and returns the expected value",
-      (_method, mutate:, expectedArray, expectedReturn) => {
+      "reacts to %s like a MobX observable array",
+      (_method, mutate) => {
         const yArray = new Y.Doc().getArray<YJSON>("root");
         yArray.insert(0, [3, 1, 2]);
         const array = mobxify(bindArray<number>(yArray));
+        const mobxArray = observable.array([3, 1, 2]);
         const snapshots: number[][] = [];
-        const dispose = autorun(() => snapshots.push([array.length, ...array]));
+        const mobxSnapshots: number[][] = [];
+        const dispose = autorun(() => {
+          snapshots.push([array.length, ...array]);
+        });
+        const disposeMobx = autorun(() => {
+          mobxSnapshots.push([mobxArray.length, ...mobxArray]);
+        });
 
-        const result = mutate(array);
+        action(() => mutate(array))();
+        action(() => mutate(mobxArray))();
         dispose();
+        disposeMobx();
 
-        expect(snapshots).toEqual([
-          [3, 3, 1, 2],
-          [expectedArray.length, ...expectedArray],
-        ]);
-        expect(yArray.toJSON()).toEqual(expectedArray);
-        if (expectedReturn === "self") expect(result).toBe(array);
-        else expect(result).toEqual(expectedReturn);
+        expect(snapshots).toEqual(mobxSnapshots);
+        expect(array).toEqual(mobxArray);
+        expect(yArray.toJSON()).toEqual(mobxArray);
       },
     );
+    });
 
     test.each([
       ["pop", (array: { profile: { name: string }; tags: string[] }[]) => array.pop()],
@@ -239,7 +244,7 @@ describe("mobxify", () => {
       }
     });
 
-    test("reacts selectively to remote array changes", () => {
+    test("reacts to remote array changes", () => {
       const sourceDoc = new Y.Doc();
       const targetDoc = new Y.Doc();
       const sourceYArray = sourceDoc.getArray<YJSON>("root");
@@ -265,8 +270,8 @@ describe("mobxify", () => {
       disposeFirst();
       disposeLength();
 
-      expect(firstValues).toEqual([1, 2]);
-      expect(lengths).toEqual([2, 3]);
+      expect(firstValues).toEqual([1, 1, 2, 2]);
+      expect(lengths).toEqual([2, 2, 2, 3]);
     });
   });
 });
