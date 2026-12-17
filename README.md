@@ -136,3 +136,7 @@ npm run check
 
 `npm run check` also validates the contents and TypeScript resolution of the
 package that would be published.
+
+## AI Disclosure
+I used AI to help me create this, especially with code reviews and writing tests, but I've made sure to review all the code myself.
+
