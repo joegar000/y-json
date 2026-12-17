@@ -80,6 +80,47 @@ symbols, or `undefined` throws a `TypeError`.
 - `getY(value)` returns the backing Yjs type or throws for an unbound value.
 - `getYSafe(value)` returns the backing Yjs type or `null`.
 
+## Gotchas
+
+Detaching a property from the source Y object:
+```ts
+import { bindMap } from "y-json";
+import * as Y from "yjs";
+
+const doc = new Y.Doc();
+const student = bindMap(doc.getMap("student"));
+const classes = student.classes;
+// `classes` is still attached to the parent map
+
+delete student.classes;
+// now `classes` still exists, but is now detached from the parent map
+```
+
+`pop`, `shift`, and `splice` on y-json arrays will return regular native JavaScript arrays and objects for any values inside the arrays. Essentially, they return snapshots from the bound array. If the array has also been mobxified, then the snapshots are passed through mobx's `observable` function before being returned.
+
+In order to make `sort`, `reverse`, `fill`, and `copyWithin` work with Yjs arrays, calling these methods on a `boundArray` internally deletes and then reinserts the array's entries, which can invalidate extracted objects.
+```ts
+import { bindArray, getY, type YJSON } from "y-json";
+import * as Y from "yjs";
+
+const doc = new Y.Doc();
+const items = bindArray<{ name: string }>(doc.getArray<YJSON>("items"));
+
+items.push({ name: "Ada" }, { name: "Grace" });
+
+const firstItem = items[0];
+console.log(getY(firstItem) === getY(items[0])) // true
+
+items.reverse();
+items.reverse(); // `items` array has its original order
+
+console.log(firstItem === items[0]); // false
+console.log(getY(firstItem) === getY(items[0])); // false
+
+items[0].name = "Jane";
+console.log(firstItem.name === items[0].name); // false
+```
+
 ## Runtime support
 
 The package is ESM-only and supports Node.js 22 or newer and modern bundlers.
