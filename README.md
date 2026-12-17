@@ -5,7 +5,7 @@ JSON-like bindings for Yjs maps and arrays with optional MobX integration.
 ## Installation
 
 ```sh
-npm install y-json yjs
+npm install @joegar000/y-json yjs
 ```
 
 `yjs` is a peer dependency so the application and this library operate on the
@@ -15,7 +15,7 @@ same runtime instance.
 
 ```ts
 import * as Y from "yjs";
-import { bindMap, type YJSON } from "y-json";
+import { bindMap, type YJSON } from "@joegar000/y-json";
 
 type Todo = {
   title: string;
@@ -37,7 +37,7 @@ Arrays expose familiar JavaScript array operations:
 
 ```ts
 import * as Y from "yjs";
-import { bindArray, type YJSON } from "y-json";
+import { bindArray, type YJSON } from "@joegar000/y-json";
 
 const doc = new Y.Doc();
 const items = bindArray<number>(doc.getArray<YJSON>("items"));
@@ -54,8 +54,8 @@ npm install mobx
 
 ```ts
 import { autorun } from "mobx";
-import { bindMap, type YJSON } from "y-json";
-import { mobxify } from "y-json/mobx";
+import { bindMap, type YJSON } from "@joegar000/y-json";
+import { mobxify } from "@joegar000/y-json/mobx";
 import * as Y from "yjs";
 
 const doc = new Y.Doc();
@@ -75,7 +75,7 @@ symbols, or `undefined` throws a `TypeError`.
 
 - `bindMap(yMap)` creates a JSON-like object backed by a `Y.Map`.
 - `bindArray(yArray)` creates an array-like object backed by a `Y.Array`.
-- `mobxify(value)` from `y-json/mobx` adds MobX observation to a bound map or
+- `mobxify(value)` from `@joegar000/y-json/mobx` adds MobX observation to a bound map or
   array.
 - `getY(value)` returns the backing Yjs type or throws for an unbound value.
 - `getYSafe(value)` returns the backing Yjs type or `null`.
@@ -84,7 +84,7 @@ symbols, or `undefined` throws a `TypeError`.
 
 Detaching a property from the source Y object:
 ```ts
-import { bindMap } from "y-json";
+import { bindMap } from "@joegar000/y-json";
 import * as Y from "yjs";
 
 const doc = new Y.Doc();
@@ -100,7 +100,7 @@ delete student.classes;
 
 In order to make `sort`, `reverse`, `fill`, and `copyWithin` work with Yjs arrays, calling these methods on a `boundArray` internally deletes and then reinserts the array's entries, which can invalidate extracted objects.
 ```ts
-import { bindArray, getY, type YJSON } from "y-json";
+import { bindArray, getY, type YJSON } from "@joegar000/y-json";
 import * as Y from "yjs";
 
 const doc = new Y.Doc();
@@ -139,4 +139,3 @@ package that would be published.
 
 ## AI Disclosure
 I used AI to help me create this, especially with code reviews and writing tests, but I've made sure to review all the code myself.
-

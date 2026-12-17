@@ -1,5 +1,5 @@
 {
-  "name": "y-json",
+  "name": "@joegar000/y-json",
   "version": "1.0.0",
   "description": "JSON-like bindings for Yjs maps and arrays with optional MobX integration.",
   "license": "ISC",
